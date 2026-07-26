@@ -26,7 +26,7 @@ const postSchema = z.object({
     content: z.string().min(5)
 });
 const likeSchema = z.object({
-    postId: z.number().int()
+    postId: z.coerce.number().int().positive()
 });
 app.use(express.json());
 
@@ -44,7 +44,7 @@ app.post('/signup', async (req, res) => {
     }
     const user = await pool.query('INSERT INTO users (username, name, password) VALUES ($1,$2,$3) RETURNING *', [username, name, hashedPassword]);
 
-    res.status(201).json({message: 'user created successfully', user: user.rows[0]});
+    res.status(201).json({message: 'user created successfully'});
 
 });
 app.post('/login', async (req, res) => {
@@ -92,18 +92,16 @@ app.post('/like', authMiddleware, async (req, res) => {
 //read endpoints
 app.get('/users',authMiddleware, async (req, res) => {
     const userId = req.userId;
-    const findUser = await pool.query('SELECT * FROM users WHERE id= $1 RETURNING *', [userId]);
+    const findUser = await pool.query('SELECT * FROM users WHERE id= $1', [userId]);
     res.status(200).json({message: 'user found', user: findUser.rows[0]});
 });
 app.get('/posts',authMiddleware, async (req, res) => {
     const userId = req.userId;
-    const posts = await pool.query('SELECT * FROM posts WHERE user_id= $1 RETURNING *', [userId]);
+    const posts = await pool.query('SELECT * FROM posts WHERE user_id= $1', [userId]);
     res.status(200).json({message: 'posts found', posts: posts.rows});
 });
 app.get('/getFeed',authMiddleware, async (req, res) => {
     const userId = req.userId;
-    const feed = await pool.query('SELECT * FROM posts ORDER BY created_at DESC');
+    const feed = await pool.query('SELECT posts.id, posts.content, posts.created_at, users.username, COUNT(likes.id)::INTEGER AS like_count FROM posts JOIN users ON posts.user_id = users.id LEFT JOIN likes ON posts.id = likes.post_id GROUP BY posts.id, users.username ORDER BY posts.created_at DESC;');
     res.status(200).json({message: 'feed found', feed: feed.rows});
 });
-//update endpoints
-//delete endpoints
